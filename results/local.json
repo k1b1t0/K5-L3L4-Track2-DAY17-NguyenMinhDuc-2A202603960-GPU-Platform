@@ -1,0 +1,13 @@
+{
+  "python": "3.15.2",
+  "os": "Linux 7.2.15-1-omarchy",
+  "machine": "x86_64",
+  "cpu_count": 8,
+  "node_hash": "d2141bee724c",
+  "time": 1796132228.9699411,
+  "torch": null,
+  "spawn_ok": true,
+  "io_ok": true,
+  "py_ok": true,
+  "suggested_n_workers": 8
+}
