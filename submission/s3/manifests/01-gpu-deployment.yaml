@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gpu-classifier
+  labels:
+    app: gpu-classifier
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gpu-classifier
+  template:
+    metadata:
+      labels:
+        app: gpu-classifier
+    spec:
+      containers:
+        - name: classifier
+          image: logixvn/parcel-classifier:v1
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: "2"
+              memory: "8Gi"
+              nvidia.com/gpu: 1
+            limits:
+              cpu: "4"
+              memory: "16Gi"
+              nvidia.com/gpu: 1
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10

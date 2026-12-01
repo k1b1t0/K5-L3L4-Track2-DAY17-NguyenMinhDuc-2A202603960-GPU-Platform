@@ -1,0 +1,53 @@
+app:
+  name: "LogiX-VN Parcel Image Classifier"
+  one_line: "Real-time parcel image classification for 100 sorting stations (100x scale)"
+load:
+  peak_rps: 5000
+  peak_to_avg: 4
+  slo_p95_ms: 250
+  assumption_why: "100 sorting stations x 50 parcels/s peak during evening e-commerce cutoff; avg is 1250 rps."
+tiers:
+  - name: "api-ingress"
+    kind: "Deployment"
+    bound: "io"
+    load_share: 1.0
+    per_replica_rps: 1000
+    target_util: 0.7
+    replicas_peak: 8
+    replicas_min: 2
+    latency_s: 0.02
+    in_flight: 100.0
+    cold_start_s: 3.0
+    scale_signal: "concurrency"
+    gpu: {type: none, per_replica: 0, sharing: none}
+  - name: "gpu-classifier"
+    kind: "Deployment"
+    bound: "gpu"
+    load_share: 1.0
+    per_replica_rps: 5109.06
+    target_util: 0.7
+    replicas_peak: 2
+    replicas_min: 1
+    latency_s: 0.0103
+    in_flight: 51.5
+    cold_start_s: 0.46
+    scale_signal: "queue_depth"
+    gpu: {type: T4, per_replica: 1, sharing: dedicated}
+evidence:
+  from_s1: {X_gpu_img_s: 5109.062244882634, T_cold_s: 0.4626054049999766}
+  from_s2: {queue_policy_p95_wait_s: 3, cpu_policy_p95_wait_s: 210}
+cost:
+  gpu_hour_usd: 0.526
+  gpu_hours_per_day_min: 24.0
+  gpu_hours_per_day_peak: 48.0
+  usd_per_1k_requests: 0.00012
+failure_modes:
+  - what: "Sorting-station camera burst exceeds GPU capacity during 20s cold start"
+    detect: "queue_depth > 25000 or p95_wait_s > 2.0"
+    respond: "Keep 1 warm headroom replica via pre-warmed queue threshold and shed low-priority batch audits"
+  - what: "Corrupted/oversized JPEG payload stalls Python image decode workers"
+    detect: "api-ingress decode_error_rate > 1% or worker_loop_lag_ms > 100"
+    respond: "Enforce 2MB payload limit + 50ms decode timeout at ingress and route bad frames to dead-letter queue"
+  - what: "GPU OOM or CUDA driver hang on a classifier pod"
+    detect: "readinessProbe /readyz failure or DCGM XID error / zero throughput for 10s"
+    respond: "Kubernetes restarts pod, removes endpoint from Service immediately, and drains traffic to healthy replicas"
